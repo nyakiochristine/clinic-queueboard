@@ -1,3 +1,4 @@
+CREATE SEQUENCE queue_ticket_number_seq START 1;
 CREATE TABLE queue_tickets (
   id SERIAL PRIMARY KEY,
   ticket_number VARCHAR(20) NOT NULL UNIQUE,

@@ -5,6 +5,9 @@ const pool = require("./db");
 
 const app = express();
 const port = process.env.PORT || 3000;
+// Defining the service areas and priorities
+const serviceAreas = ["consultation", "lab", "pharmacy"];
+const priorities = ["normal", "urgent"];
 
 app.use(express.json());
 // Health check endpoint
@@ -41,6 +44,48 @@ app.get("/queue", async (req, res, next) => {
     res.status(200).json({
       count: result.rowCount,
       tickets: result.rows
+    });
+  } catch (error) {
+    next(error);
+  }
+});
+
+// Endpoint to create a new queue ticket
+app.post("/queue", async (req, res, next) => {
+  try {
+    const { service_area, priority = "normal" } = req.body;
+
+    if (!serviceAreas.includes(service_area)) {
+      return res.status(400).json({
+        error: "service_area must be consultation, lab, or pharmacy"
+      });
+    }
+
+    if (!priorities.includes(priority)) {
+      return res.status(400).json({
+        error: "priority must be normal or urgent"
+      });
+    }
+
+    const result = await pool.query(
+      `
+        INSERT INTO queue_tickets (service_area, priority)
+        VALUES ($1, $2)
+        RETURNING
+          id,
+          ticket_number,
+          service_area,
+          priority,
+          status,
+          created_at,
+          called_at,
+          completed_at
+      `,
+      [service_area, priority]
+    );
+
+    res.status(201).json({
+      ticket: result.rows[0]
     });
   } catch (error) {
     next(error);
