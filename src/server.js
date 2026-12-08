@@ -9,6 +9,13 @@ const port = process.env.PORT || 3000;
 const serviceAreas = ["consultation", "lab", "pharmacy"];
 const priorities = ["normal", "urgent"];
 
+// Defining valid queuestatus transitions
+const validTransitions = {
+  waiting: ["serving"],
+  serving: ["completed"],
+  completed: []
+};
+
 app.use(express.json());
 // Health check endpoint
 app.get("/health", (req, res) => {
@@ -85,6 +92,82 @@ app.post("/queue", async (req, res, next) => {
     );
 
     res.status(201).json({
+      ticket: result.rows[0]
+    });
+  } catch (error) {
+    next(error);
+  }
+});
+
+// Endpoint to update the status of a queue ticket
+app.patch("/queue/:id/status", async (req, res, next) => {
+  try {
+    const ticketId = Number(req.params.id);
+    const { status } = req.body;
+
+    if (!Number.isInteger(ticketId) || ticketId < 1) {
+      return res.status(400).json({
+        error: "A valid ticket ID is required"
+      });
+    }
+
+    if (!Object.hasOwn(validTransitions, status)) {
+      return res.status(400).json({
+        error: "status must be waiting, serving, or completed"
+      });
+    }
+
+    const existingTicket = await pool.query(
+      "SELECT id, status FROM queue_tickets WHERE id = $1",
+      [ticketId]
+    );
+
+    if (existingTicket.rowCount === 0) {
+      return res.status(404).json({
+        error: "Queue ticket not found"
+      });
+    }
+
+    const currentStatus = existingTicket.rows[0].status;
+
+    if (!validTransitions[currentStatus].includes(status)) {
+      return res.status(400).json({
+        error: `Cannot change a ${currentStatus} ticket to ${status}`
+      });
+    }
+
+    const result = await pool.query(
+      `
+        WITH input AS (
+          SELECT $1::VARCHAR(15) AS new_status
+        )
+        UPDATE queue_tickets AS ticket
+        SET
+          status = input.new_status,
+          called_at = CASE
+            WHEN input.new_status = 'serving' THEN NOW()
+            ELSE ticket.called_at
+          END,
+          completed_at = CASE
+            WHEN input.new_status = 'completed' THEN NOW()
+            ELSE ticket.completed_at
+          END
+        FROM input
+        WHERE ticket.id = $2
+        RETURNING
+          ticket.id,
+          ticket.ticket_number,
+          ticket.service_area,
+          ticket.priority,
+          ticket.status,
+          ticket.created_at,
+          ticket.called_at,
+          ticket.completed_at
+      `,
+      [status, ticketId]
+    );
+
+    res.status(200).json({
       ticket: result.rows[0]
     });
   } catch (error) {
