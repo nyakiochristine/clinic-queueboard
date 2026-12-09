@@ -17,5 +17,9 @@ My reason being I was using MS Azure to host my cloud enviromnet already. Bicep 
 
  # AI usage
  I used AI to understand Azure bicep  concepts and also to structure the Bicep template. I also reviewed the template and then researched on how to test the deployment before deploying and hthen generated my own public SSH key.
+ 
+
+ # time spent
+ I spent around 40 miinutes on this task
 
 
