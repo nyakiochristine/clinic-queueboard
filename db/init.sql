@@ -1,7 +1,10 @@
 CREATE SEQUENCE queue_ticket_number_seq START 1;
+
 CREATE TABLE queue_tickets (
   id SERIAL PRIMARY KEY,
-  ticket_number VARCHAR(20) NOT NULL UNIQUE,
+  ticket_number VARCHAR(20) NOT NULL UNIQUE DEFAULT (
+    'Q-' || LPAD(nextval('queue_ticket_number_seq')::TEXT, 4, '0')
+  ),
   service_area VARCHAR(30) NOT NULL,
   priority VARCHAR(10) NOT NULL DEFAULT 'normal',
   status VARCHAR(15) NOT NULL DEFAULT 'waiting',
