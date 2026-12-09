@@ -1,7 +1,8 @@
 # Task 7 — Site Reliability Engineering
-This task involved 
+The task: Implementing basic SRE principles by monitoring and ensuring the reliability of the deployed web application.
 
-## Monitoring setup
+## My implementation
+# Monitoring setup
 
 The deployment starts a private monitoring stack on the Azure VM:
 
@@ -15,7 +16,6 @@ Prometheus, Alertmanager, and Grafana bind only to `127.0.0.1` on the VM. This a
 ## Critical alert
 
 `ClinicQueueApiDown` fires at **critical** severity when the health probe has failed continuously for one minute
-
 
 
 ## Incident response procedure
@@ -35,9 +35,8 @@ Prometheus, Alertmanager, and Grafana bind only to `127.0.0.1` on the VM. This a
 3. `docs/evidence/task-7-prometheus-alert-rule.png` — the `ClinicQueueApiDown` rule.
 4. `docs/evidence/task-7-monitoring-containers-running.png`  
 
-## AI usage declaration
-
-I used AI to explain Prometheus, Grafana, Blackbox Exporter, alert rules, and the incident-response procedure. I reviewed the configuration, deployed the stack through the CI/CD workflow, checked the running containers and health probe, and reviewed the alert rule myself.
+## AI usage I used AI tto set up Alert 
+I used AI tto set up Alert procedure. I reviewed the configuration, deployed the stack through the CI/CD workflow, checked the running containers and health probe, and reviewed the alert rule myself.
 
 ## Actual time spent
 
