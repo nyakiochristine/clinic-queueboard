@@ -54,43 +54,48 @@ jobs:
             --sas-token "$AZURE_STORAGE_SAS_TOKEN" \
             --overwrite true
 
-      - name: Configure SSH
-        env:
-          AZURE_VM_SSH_KEY: ${{ secrets.AZURE_VM_SSH_KEY }}
-          AZURE_VM_HOST: ${{ secrets.AZURE_VM_HOST }}
-        run: |
-          install -m 700 -d ~/.ssh
-          printf '%s\n' "$AZURE_VM_SSH_KEY" > ~/.ssh/azure_vm_key
-          chmod 600 ~/.ssh/azure_vm_key
-          ssh-keyscan -H "$AZURE_VM_HOST" >> ~/.ssh/known_hosts
+      - name: Sign in to Azure
+        uses: azure/login@v2
+        with:
+          creds: ${{ secrets.AZURE_CREDENTIALS }}
 
-      - name: Copy archive to Azure VM
+      - name: Deploy artifact with Azure VM Run Command
         env:
           AZURE_VM_HOST: ${{ secrets.AZURE_VM_HOST }}
+          AZURE_STORAGE_ACCOUNT: ${{ secrets.AZURE_STORAGE_ACCOUNT }}
+          AZURE_STORAGE_CONTAINER: ${{ secrets.AZURE_STORAGE_CONTAINER }}
+          AZURE_STORAGE_SAS_TOKEN: ${{ secrets.AZURE_STORAGE_SAS_TOKEN }}
         run: |
-          scp -i ~/.ssh/azure_vm_key "$RUNNER_TEMP/$ARTIFACT_NAME" \
-            "azureuser@$AZURE_VM_HOST:/tmp/$ARTIFACT_NAME"
-
-      - name: Deploy archive on Azure VM
-        env:
-          AZURE_VM_HOST: ${{ secrets.AZURE_VM_HOST }}
-        run: |
-          ssh -i ~/.ssh/azure_vm_key "azureuser@$AZURE_VM_HOST" \
-            "ARTIFACT_NAME='$ARTIFACT_NAME' bash -s" <<'REMOTE_SCRIPT'
+          cat > "$RUNNER_TEMP/deploy-vm.sh" <<'REMOTE_SCRIPT'
           set -euo pipefail
           app_dir=/opt/clinic-queue-board
-          archive=/tmp/$ARTIFACT_NAME
+          archive=/tmp/clinic-queue-board.tar.gz
+          artifact_url="$1"
 
-          sudo mkdir -p "$app_dir"
-          sudo tar -xzf "$archive" -C "$app_dir"
-          sudo cp "$app_dir/deploy/nginx/clinic-queue-board.conf" /etc/nginx/sites-available/clinic-queue-board
-          sudo ln -sf /etc/nginx/sites-available/clinic-queue-board /etc/nginx/sites-enabled/clinic-queue-board
-          sudo rm -f /etc/nginx/sites-enabled/default
-          sudo nginx -t
-          sudo systemctl reload nginx
+          curl --fail --location "$artifact_url" --output "$archive"
+          mkdir -p "$app_dir"
+          tar -xzf "$archive" -C "$app_dir"
+          cp "$app_dir/deploy/nginx/clinic-queue-board.conf" /etc/nginx/sites-available/clinic-queue-board
+          ln -sf /etc/nginx/sites-available/clinic-queue-board /etc/nginx/sites-enabled/clinic-queue-board
+          rm -f /etc/nginx/sites-enabled/default
+          nginx -t
+          systemctl reload nginx
 
           cd "$app_dir"
-          sudo docker compose up -d --build --remove-orphans
+          docker compose up -d --build --remove-orphans
           curl --fail --retry 10 --retry-delay 3 http://127.0.0.1:3000/health
           rm -f "$archive"
           REMOTE_SCRIPT
+
+          artifact_url="https://$AZURE_STORAGE_ACCOUNT.blob.core.windows.net/$AZURE_STORAGE_CONTAINER/artifacts/$ARTIFACT_NAME?${AZURE_STORAGE_SAS_TOKEN#\?}"
+          az vm run-command invoke \
+            --resource-group rg-clinic-queue-dev \
+            --name vm-clinic-queue-dev \
+            --command-id RunShellScript \
+            --scripts @"$RUNNER_TEMP/deploy-vm.sh" \
+            --parameters "$artifact_url"
+
+      - name: Verify public deployment
+        env:
+          AZURE_VM_HOST: ${{ secrets.AZURE_VM_HOST }}
+        run: curl --fail --retry 6 --retry-delay 5 "http://$AZURE_VM_HOST/api/health"
