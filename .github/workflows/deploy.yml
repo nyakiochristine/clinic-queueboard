@@ -83,6 +83,8 @@ jobs:
 
           cd "$app_dir"
           docker compose up -d --build --remove-orphans
+          export GRAFANA_ADMIN_PASSWORD="$(openssl rand -base64 24)"
+          docker compose -f monitoring/docker-compose.yml up -d
           curl --fail --retry 10 --retry-delay 3 http://127.0.0.1:3000/health
           rm -f "$archive"
           REMOTE_SCRIPT

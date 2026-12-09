@@ -1,0 +1,11 @@
+groups:
+  - name: clinic-queue-board
+    rules:
+      - alert: ClinicQueueApiDown
+        expr: probe_success{job="clinic-queue-api"} == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: Clinic Queue Board API health check is failing
+          description: The /health endpoint has not returned HTTP 200 for one minute.

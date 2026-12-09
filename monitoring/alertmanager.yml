@@ -1,0 +1,4 @@
+route:
+  receiver: local-review
+receivers:
+  - name: local-review
