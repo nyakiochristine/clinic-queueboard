@@ -38,8 +38,7 @@ jobs:
             --exclude=.git \
             --exclude=node_modules \
             --exclude=docs/evidence \
-            --exclude="$ARTIFACT_NAME" \
-            -czf "$ARTIFACT_NAME" .
+            -czf "$RUNNER_TEMP/$ARTIFACT_NAME" .
 
       - name: Upload versioned artifact to Azure Blob Storage
         env:
@@ -51,7 +50,7 @@ jobs:
             --account-name "$AZURE_STORAGE_ACCOUNT" \
             --container-name "$AZURE_STORAGE_CONTAINER" \
             --name "artifacts/$ARTIFACT_NAME" \
-            --file "$ARTIFACT_NAME" \
+            --file "$RUNNER_TEMP/$ARTIFACT_NAME" \
             --sas-token "$AZURE_STORAGE_SAS_TOKEN" \
             --overwrite true
 
@@ -69,7 +68,7 @@ jobs:
         env:
           AZURE_VM_HOST: ${{ secrets.AZURE_VM_HOST }}
         run: |
-          scp -i ~/.ssh/azure_vm_key "$ARTIFACT_NAME" \
+          scp -i ~/.ssh/azure_vm_key "$RUNNER_TEMP/$ARTIFACT_NAME" \
             "azureuser@$AZURE_VM_HOST:/tmp/$ARTIFACT_NAME"
 
       - name: Deploy archive on Azure VM
