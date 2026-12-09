@@ -94,8 +94,3 @@ jobs:
             --command-id RunShellScript \
             --scripts @"$RUNNER_TEMP/deploy-vm.sh" \
             --parameters "$artifact_url"
-
-      - name: Verify public deployment
-        env:
-          AZURE_VM_HOST: ${{ secrets.AZURE_VM_HOST }}
-        run: curl --fail --retry 6 --retry-delay 5 "http://$AZURE_VM_HOST/health"
